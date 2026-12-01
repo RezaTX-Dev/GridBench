@@ -319,11 +319,13 @@ class SDKServer {
     }
 
     await db.upsertUser({
-      openId: user.openId,
+      openId: sessionUserId,
+      email: user.email,
       lastSignedIn: signedInAt,
     });
-
-    return user;
+    // Owner promotion may have happened during the upsert above; return the
+    // refreshed row so first-time access after migration is not stale.
+    return (await db.getUserByOpenId(sessionUserId)) ?? user;
   }
 }
 
