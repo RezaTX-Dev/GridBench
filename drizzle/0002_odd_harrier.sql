@@ -1,0 +1,1 @@
+ALTER TABLE `comparison_runs` MODIFY COLUMN `resultJson` longtext;
