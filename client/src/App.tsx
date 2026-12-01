@@ -1,62 +1,48 @@
-import { useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import Admin from "@/pages/Admin";
-import Auth, { PendingAccess } from "@/pages/Auth";
-import Home from "@/pages/Home";
-import { Route, Switch, useLocation } from "wouter";
+import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import type { AuthUser } from "@/lib/auth";
+import Home from "./pages/Home";
 
-function AccessGate() {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState("");
-  const [, setLocation] = useLocation();
+// NOTE: About pages
+// - When the app has many pages, lazy-load them instead of importing each one above:
+//   `const Foo = lazy(() => import("./pages/Foo"))`, and wrap `<Switch>` in `<Suspense>`
+// - A page imported above is fetched on every load, and Preview requests each source file
+//   separately, so the number of requests grows with the number of pages
 
-  const refreshUser = async () => {
-    setAuthError("");
-    try {
-      const response = await fetch("/api/auth/me", { credentials: "include" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not verify account access.");
-      setUser(data.user || null);
-    } catch (error) {
-      setAuthError(error instanceof Error ? error.message : "Could not verify account access.");
-    } finally { setLoading(false); }
-  };
-
-  useEffect(() => { void refreshUser(); }, []);
-
-  const logout = async () => {
-    try { await fetch("/api/auth/logout", { method: "POST", credentials: "include" }); }
-    finally { setUser(null); setLocation("/"); }
-  };
-
-  if (loading) return <div className="auth-loading"><div className="brand-glyph"><span/><span/><span/></div><span>Checking account access…</span></div>;
-  if (authError) return <div className="auth-loading"><strong>Account service unavailable</strong><span>{authError}</span><button className="oauth-button" onClick={() => { setLoading(true); void refreshUser(); }}>Retry</button></div>;
-  if (!user) return <Auth onAuthenticated={setUser}/>;
-  if (user.accessStatus !== "approved") return <PendingAccess user={user} onLogout={() => void logout()}/>;
-
-  return <Switch>
-    <Route path="/admin" component={() => user.role === "admin" ? <Admin user={user} onBack={() => setLocation("/")}/> : <Home user={user} onLogout={logout} onUserRefresh={refreshUser}/>}/>
-    <Route path="/" component={() => <Home user={user} onLogout={logout} onUserRefresh={refreshUser}/>}/>
-    <Route path="/404" component={NotFound}/>
-    <Route component={NotFound}/>
-  </Switch>;
+function Router() {
+  // make sure to consider if you need authentication for certain routes
+  return (
+    <Switch>
+      <Route path={"/"} component={Home} />
+      <Route path={"/404"} component={NotFound} />
+      {/* Final fallback route */}
+      <Route component={NotFound} />
+    </Switch>
+  );
 }
 
+// NOTE: About Theme
+// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
+//   to keep consistent foreground/background color across components
+// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
+
 function App() {
-  return <ErrorBoundary>
-    <ThemeProvider defaultTheme="light">
-      <TooltipProvider>
-        <Toaster/>
-        <AccessGate/>
-      </TooltipProvider>
-    </ThemeProvider>
-  </ErrorBoundary>;
+  return (
+    <ErrorBoundary>
+      <ThemeProvider
+        defaultTheme="light"
+        // switchable
+      >
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
+  );
 }
 
 export default App;
